@@ -3,45 +3,53 @@ package db
 import (
 	"database/sql"
 	"fmt"
-	"os"
 
 	_ "modernc.org/sqlite"
 )
 
-const schema = `CREATE TABLE scheduler (
-id INTEGER PRIMARY KEY AUTOINCREMENT,
-date CHAR(8) NOT NULL DEFAULT "",
-title VARCHAR(128) NOT NULL DEFAULT "",
-comment TEXT,
-repeat VARCHAR(128) NOT NULL DEFAULT ""
+var db *sql.DB
+
+const schema = `CREATE TABLE IF NOT EXISTS scheduler (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date CHAR(8) NOT NULL DEFAULT "",
+    title VARCHAR(128) NOT NULL DEFAULT "",
+    comment TEXT,
+    repeat VARCHAR(128) NOT NULL DEFAULT ""
 );
 
-CREATE INDEX date_indx ON scheduler(date);`
+CREATE INDEX IF NOT EXISTS date_indx ON scheduler(date);`
 
 func Init(dbFile string) error {
-	_, er := os.Stat(dbFile)              //проверяем наличие файла
-	db, err := sql.Open("sqlite", dbFile) //инициализируем структуру для управления соединением (актуально для случаев есть/нет файлов)
+	var err error
+	db, err = sql.Open("sqlite", dbFile) // Открываем или создаем файл БД
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to open database: %w", err)
 	}
-	defer db.Close()
-	if er != nil {
-		err := createfile(db) // если файла нет- создаем
-		if err != nil {
-			return err
-		}
+
+	// Проверяем соединение
+	err = db.Ping()
+	if err != nil {
+		return fmt.Errorf("database ping failed: %w", err)
+	}
+
+	//создаем таблицу, а IF NOT EXISTS защитит от дубля
+	err = createTables(db)
+	if err != nil {
+		return fmt.Errorf("failed to create tables: %w", err)
 	}
 	return nil
 }
 
-func createfile(db *sql.DB) error {
-	fmt.Println("DB file does not exist, creating")
-	if err := db.Ping(); err != nil { // проверка соединения
-		return err
-	}
-
-	if _, err := db.Exec(schema); err != nil { //заливаем структуру таблицы в созданный файл
-		return err
+func createTables(db *sql.DB) error {
+	_, err := db.Exec(schema)
+	if err != nil {
+		return fmt.Errorf("failed to execute schema: %w", err)
 	}
 	return nil
+}
+
+func Close() { //вызывается из main.go по defer
+	if db != nil {
+		db.Close()
+	}
 }

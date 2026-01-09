@@ -2,6 +2,7 @@ package server
 
 import (
 	"bufio"
+	"diplom/pkg/api"
 	"fmt"
 	"log"
 	"net/http"
@@ -14,6 +15,23 @@ func WebServr() {
 	servr(portFind())
 }
 
+func servr(port int) {
+	http.HandleFunc("GET /api/nextdate", api.HandlerNextDate) //pkg/api/api.go
+	http.HandleFunc("POST /api/task", api.AddTaskHandler)     //pkg/api/addtask.go
+	http.HandleFunc("GET /api/tasks", api.TasksHandler)       //pkg/api/tasks.go
+	http.HandleFunc("GET /api/task", api.GetTask)             //pkg/api/tasks.go
+	http.HandleFunc("PUT /api/task", api.ChangeTask)          //pkg/api/addtask.go
+	http.HandleFunc("POST /api/task/done", api.TDone)         //pkg/api/tasks.go
+	http.HandleFunc("DELETE /api/task", api.DelTask)          //pkg/api/tasks.go
+	http.Handle("/", http.FileServer(http.Dir("./web")))
+	fmt.Println("Сервер запущен на http://localhost" + ":" + strconv.Itoa(port))
+	err := http.ListenAndServe(":"+strconv.Itoa(port), nil) // Запускаем сервер на порту port
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+
+// Функция читает и возвращает порт из файла settings.go Я решил сделать это через ascii-коды
 func portFind() int {
 	file, err := os.Open("./tests/settings.go")
 	if err != nil {
@@ -45,17 +63,4 @@ func portFind() int {
 		return 7540
 	}
 	return port
-}
-
-func servr(port int) {
-
-	// Раздаём файлы из webDir по всем URL, начиная с "/"
-	http.Handle("/", http.FileServer(http.Dir("./web")))
-
-	// Запускаем сервер на порту port
-	fmt.Println("Сервер запущен на http://localhost" + ":" + strconv.Itoa(port))
-	err := http.ListenAndServe(":"+strconv.Itoa(port), nil)
-	if err != nil {
-		log.Fatal(err)
-	}
 }
